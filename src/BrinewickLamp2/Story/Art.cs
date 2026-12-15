@@ -9,6 +9,11 @@ public static class Art
     /// <summary>Paints a sky for the given phase (0 morning, 1 afternoon, 2 stormy night).</summary>
     public static void Sky(Canvas c, int y, int h, int phase, int seed = 3)
     {
+        if (c.Materials is { } fancy)
+        {
+            fancy.Sky(c, y, h, phase);
+            return;
+        }
         switch (phase)
         {
             case 0:
@@ -33,6 +38,11 @@ public static class Art
     /// <summary>Paints sea water with sparkle lines for the given phase.</summary>
     public static void Sea(Canvas c, int y, int h, int phase)
     {
+        if (c.Materials is { } fancy)
+        {
+            fancy.Sea(c, y, h, phase);
+            return;
+        }
         switch (phase)
         {
             case 0: c.VGrad(0, y, 320, h, P.Teal, P.Sea, P.SeaDeep); break;
@@ -48,6 +58,7 @@ public static class Art
     {
         c.Poly(P.StoneDark, (x, y + h), (x + w / 8, y + h / 3), (x + w / 3, y), (x + w * 2 / 3, y + h / 6), (x + w - w / 8, y + h / 3), (x + w, y + h));
         c.Poly(P.Stone, (x + w / 8, y + h), (x + w / 5, y + h / 2), (x + w / 3, y + h / 6), (x + w / 2, y + h / 4), (x + w / 2, y + h));
+        if (c.Materials is not null) return;
         c.Speckle(x, y, w, h, P.StoneLight, w * h / 60, seed);
         c.Speckle(x, y, w, h, P.Ink, w * h / 90, seed + 5);
     }
@@ -55,6 +66,12 @@ public static class Art
     /// <summary>Plank floor in perspective-less rows.</summary>
     public static void Planks(Canvas c, int y, int h, float shade = 0.7f)
     {
+        if (c.Materials is { } fancy)
+        {
+            fancy.Planks(c, y, h, shade);
+            c.Rect(0, y - 2, 320, 2, P.WoodDark);
+            return;
+        }
         c.Rect(0, y, 320, h, P.Shade(P.WoodLight, shade));
         for (int yy = y; yy < y + h; yy += 5)
         {
@@ -67,6 +84,11 @@ public static class Art
     /// <summary>Stone block wall.</summary>
     public static void Wall(Canvas c, int y, int h, Color baseCol, Color joint)
     {
+        if (c.Materials is { } fancy)
+        {
+            fancy.Wall(c, y, h, baseCol);
+            return;
+        }
         c.Rect(0, y, 320, h, baseCol);
         for (int yy = y; yy < y + h; yy += 9)
             for (int x = ((yy - y) / 9 % 2) * 10; x < 320; x += 20) { c.Frame(x, yy, 20, 9, joint); c.Rect(x + 1, yy + 1, 18, 2, P.Shade(baseCol, 1.12f)); }
@@ -100,7 +122,8 @@ public static class Art
     /// <summary>Soft lamplight glow centred on a point.</summary>
     public static void Glow(Canvas c, int cx, int cy, int r, Color col, int level)
     {
-        c.Dither(cx - r, cy - r, r * 2, r * 2, default, col, level);
+        if (c.Materials is null) c.Dither(cx - r, cy - r, r * 2, r * 2, default, col, level);
+        else FancyArt.Glow(c, cx, cy, r, r, col, level / 16f);
     }
 
     /// <summary>The scale of rain/waves: a deterministic wobble (0..1) from time.</summary>

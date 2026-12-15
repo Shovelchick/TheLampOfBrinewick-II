@@ -12,6 +12,8 @@ public static class Playthrough
     private static World _w = null!;
     private static string? _shots;
     private static readonly Canvas Frame = new(World.W, World.H);
+    private static readonly Canvas FancyFrame = new(World.W, World.H, FancyArt.Scale);
+    private static FancyArt _fancyArt = null!;
     private static readonly List<string> Wants = [];
     private static int _fails;
 
@@ -25,7 +27,8 @@ public static class Playthrough
     public static int Run(string? shotsDir)
     {
         _shots = shotsDir;
-        if (_shots is not null) Directory.CreateDirectory(_shots);
+        if (_shots is not null) Directory.CreateDirectory(Path.Combine(_shots, "fancy"));
+        _fancyArt = new FancyArt();
         _w = new World { AutoSkip = true };
         _w.ChoiceProvider = ChooseNext;
 
@@ -362,12 +365,20 @@ public static class Playthrough
 
     private static void Shot(string name)
     {
-        if (_shots is null) return;
-        bool skip = _w.AutoSkip;
-        _w.AutoSkip = false;
-        for (int i = 0; i < 40; i++) _w.Tick(1f / 60);
-        _w.AutoSkip = skip;
+        if (_shots is not null)
+        {
+            bool skip = _w.AutoSkip;
+            _w.AutoSkip = false;
+            for (int i = 0; i < 40; i++) _w.Tick(1f / 60);
+            _w.AutoSkip = skip;
+        }
+
         Renderer.Compose(_w, Frame);
+        Renderer.Compose(_w, FancyFrame, _fancyArt);
+        Check(Frame.Get(80, 90) != FancyFrame.Get(80, 90) || Frame.Get(180, 100) != FancyFrame.Get(180, 100),
+            $"Fancy rendering differs at {name}");
+        if (_shots is null) return;
         Frame.SavePng(Path.Combine(_shots, name + ".png"), 3);
+        FancyFrame.SavePng(Path.Combine(_shots, "fancy", name + ".png"));
     }
 }

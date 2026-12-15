@@ -8,6 +8,12 @@
 
 </div>
 
+## [Unreleased]
+
+### Added
+
+- Fancy graphics mode for version 0.0.2, with photorealistic room textures, character sprites and inventory art. Press F10 to switch between Fancy and Procedural during play.
+
 ## 0.0.1 (2026-12-15)
 
 - Initial sequel, *The Wrecker's Tide*: 15 rooms, three acts (high tide, low tide, storm), 24 items, Morse shutter mini-game, two endings (mercy and justice), journal (F3), hints (F2), save/load (F5/F9) and a headless `--selftest` playthrough.

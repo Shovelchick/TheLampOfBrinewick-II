@@ -108,6 +108,11 @@ public sealed class LampRoom : Room
 
     public override void Animate(Canvas c, float t)
     {
+        if (c.Materials is { } fancy)
+        {
+            fancy.DrawLampProps(c, W, t);
+            return;
+        }
         bool lit = W.Phase == 2;
         for (int ring = 0; ring < 7; ring++)
         {

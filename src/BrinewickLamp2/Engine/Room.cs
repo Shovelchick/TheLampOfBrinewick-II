@@ -175,10 +175,24 @@ public abstract class Room(World world, string id, string name)
     public virtual void Sync() { }
 
     /// <summary>Forces the background to be repainted next time (used when the time of day changes).</summary>
-    public void Invalidate() => _bg = null;
+    public void Invalidate()
+    {
+        _bg = null;
+        BackgroundVersion++;
+    }
+
+    internal int BackgroundVersion { get; private set; }
 
     /// <summary>Draws the static background (320x144).</summary>
     protected abstract void Paint(Canvas c);
+
+    internal Canvas PaintFancy(FancyArt art)
+    {
+        var background = new Canvas(World.W, World.PlayH, FancyArt.Scale) { Materials = art };
+        Paint(background);
+        background.Materials = null;
+        return background;
+    }
 
     /// <summary>Draws animated things between the background and the actors.</summary>
     public virtual void Animate(Canvas c, float t) { }

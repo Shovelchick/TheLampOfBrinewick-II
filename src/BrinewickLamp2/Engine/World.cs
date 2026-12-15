@@ -418,7 +418,7 @@ public sealed class World
     public void ShowHelp()
     {
         if (Busy || Mode != Mode.Playing) return;
-        Run(Narr("Left-click: do the obvious thing (walk, talk, take, go).\nRight-click: look at something.\nOr pick a verb below, then click an object. To use an item, click it in your inventory, then click the target. Click two items to combine them.", "Keys: 1-6 pick a verb, Space skips text, Esc cancels or quits, F2 gives a hint, F3 opens your journal, F5 saves, F9 loads, F11 is fullscreen."));
+        Run(Narr("Left-click: do the obvious thing (walk, talk, take, go).\nRight-click: look at something.\nOr pick a verb below, then click an object. To use an item, click it in your inventory, then click the target. Click two items to combine them.", "Keys: 1-6 pick a verb, Space skips text, Esc cancels or quits, F2 gives a hint, F3 opens your journal, F5 saves, F9 loads, F10 switches graphics mode, F11 is fullscreen."));
     }
 
     /// <summary>Shows a hint for the current situation.</summary>

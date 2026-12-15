@@ -174,6 +174,11 @@ public sealed class HarborRoom : Room
 
     public override void Animate(Canvas c, float t)
     {
+        if (c.Materials is { } fancy)
+        {
+            fancy.DrawHarborProps(c, W, t);
+            return;
+        }
         for (int i = 0; i < 20; i++)
         {
             int x = (int)((i * 41 + t * (6 + i % 4)) % 320);
@@ -746,6 +751,7 @@ public sealed class TavernRoom : Room
 
     public override void AnimateFront(Canvas c, float t)
     {
+        if (c.Materials is not null) return;
         c.Rect(150, 84, 122, 5, P.WoodLight); c.Rect(150, 89, 122, 15, P.Wood);
         for (int x = 150; x < 272; x += 17) { c.Rect(x, 91, 15, 11, P.Shade(P.Wood, 0.85f)); c.Frame(x, 91, 15, 11, P.WoodDark); }
         c.Rect(150, 102, 122, 3, P.WoodDark);
@@ -758,6 +764,13 @@ public sealed class TavernRoom : Room
 
     public override void Animate(Canvas c, float t)
     {
+        if (c.Materials is not null)
+        {
+            float flicker = 0.14f + (MathF.Sin(t * 9) + MathF.Sin(t * 13)) * 0.035f;
+            FancyArt.Glow(c, 36, 91, 72, 46, P.Amber, flicker);
+            FancyArt.Glow(c, 114, 103, 13, 19, P.Lamp, flicker * 0.8f);
+            return;
+        }
         for (int i = 0; i < 6; i++)
         {
             float h = 14 + 8 * MathF.Sin(t * 9 + i * 1.7f) + (i % 3) * 3;

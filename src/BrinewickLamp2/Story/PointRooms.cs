@@ -405,10 +405,14 @@ public sealed class OldTopRoom : Room
         if (!W.Flag("false_out"))
         {
             float f = 0.5f + 0.5f * MathF.Sin(t * 7);
-            c.Rect(204, 66, 36, 26, P.White);
-            if (f > 0.85f) c.Rect(204, 66, 36, 26, P.Red);
-            c.Rect(214, 70, 16, 18, P.Lamp); c.Poly(P.Amber, (216, 88), (228, 88), (222, 72));
-            c.Dither(160, 30, 140, 90, default, P.White, 3);
+            if (c.Materials is { } fancy) fancy.DrawFalseLamp(c, f);
+            else
+            {
+                c.Rect(204, 66, 36, 26, P.White);
+                if (f > 0.85f) c.Rect(204, 66, 36, 26, P.Red);
+                c.Rect(214, 70, 16, 18, P.Lamp); c.Poly(P.Amber, (216, 88), (228, 88), (222, 72));
+                c.Dither(160, 30, 140, 90, default, P.White, 3);
+            }
             // red glass leaning
             c.Poly(P.Red, (250, 70), (268, 70), (266, 108), (248, 108));
             c.Dither(250, 70, 18, 38, default, P.White, 4);

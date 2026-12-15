@@ -13,6 +13,12 @@ public sealed class GameApp : Microsoft.Xna.Framework.Game
     private readonly Canvas _frame = new(World.W, World.H);
     private SpriteBatch _batch = null!;
     private Texture2D _screen = null!;
+    private Texture2D? _fancyScreen;
+    private Canvas? _fancyFrame;
+    private FancyArt? _fancyArt;
+    private bool _fancy;
+    private bool _graphicsKeyDown;
+    private bool _toggleGraphicsPending;
     private Sfx? _sfx;
     private MouseState _prevMouse;
     private KeyboardState _prevKeys;
@@ -35,6 +41,8 @@ public sealed class GameApp : Microsoft.Xna.Framework.Game
         _screen = new Texture2D(GraphicsDevice, World.W, World.H, false, SurfaceFormat.Color);
         _sfx = new Sfx();
         _world.SoundRequested += _sfx.Play;
+        Window.KeyDown += OnKeyDown;
+        Window.KeyUp += OnKeyUp;
     }
 
     private void Layout()
@@ -55,6 +63,11 @@ public sealed class GameApp : Microsoft.Xna.Framework.Game
         bool focused = IsActive;
         bool Pressed(Keys key) => focused && k.IsKeyDown(key) && !_prevKeys.IsKeyDown(key);
 
+        if (_toggleGraphicsPending)
+        {
+            _toggleGraphicsPending = false;
+            if (focused) ToggleGraphics();
+        }
         _world.MouseMove(vx, vy);
         if (focused)
         {
@@ -98,13 +111,68 @@ public sealed class GameApp : Microsoft.Xna.Framework.Game
 
     protected override void Draw(GameTime gameTime)
     {
-        Renderer.Compose(_world, _frame);
-        _screen.SetData(_frame.Px);
+        var frame = _fancy ? _fancyFrame! : _frame;
+        var screen = _fancy ? _fancyScreen! : _screen;
+        Renderer.Compose(_world, frame, _fancy ? _fancyArt : null);
+        screen.SetData(frame.Px);
         GraphicsDevice.Clear(Color.Black);
-        _batch.Begin(samplerState: SamplerState.PointClamp);
-        _batch.Draw(_screen, _dest, Color.White);
+        _batch.Begin(samplerState: _fancy ? SamplerState.LinearClamp : SamplerState.PointClamp);
+        _batch.Draw(screen, _dest, Color.White);
         _batch.End();
         base.Draw(gameTime);
+    }
+
+    private void OnKeyDown(object? sender, InputKeyEventArgs args)
+    {
+        if (args.Key != Keys.F10 || _graphicsKeyDown || !IsActive) return;
+        _graphicsKeyDown = true;
+        _toggleGraphicsPending = !_toggleGraphicsPending;
+    }
+
+    private void OnKeyUp(object? sender, InputKeyEventArgs args)
+    {
+        if (args.Key == Keys.F10) _graphicsKeyDown = false;
+    }
+
+    protected override void OnDeactivated(object sender, EventArgs args)
+    {
+        _graphicsKeyDown = false;
+        _toggleGraphicsPending = false;
+        base.OnDeactivated(sender, args);
+    }
+
+    private void ToggleGraphics()
+    {
+        if (!_fancy && _fancyArt is null)
+        {
+            try
+            {
+                var art = new FancyArt();
+                var frame = new Canvas(World.W, World.H, FancyArt.Scale);
+                _fancyScreen = new Texture2D(GraphicsDevice, frame.PixelWidth, frame.PixelHeight, false, SurfaceFormat.Color);
+                _fancyFrame = frame;
+                _fancyArt = art;
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or NotSupportedException)
+            {
+                Console.Error.WriteLine($"Could not load Fancy graphics. {ex.Message}");
+                _world.ShowToast("Fancy graphics unavailable");
+                return;
+            }
+        }
+
+        _fancy = !_fancy;
+        _world.ShowToast(_fancy ? "Fancy mode" : "Procedural mode");
+    }
+
+    protected override void UnloadContent()
+    {
+        Window.KeyDown -= OnKeyDown;
+        Window.KeyUp -= OnKeyUp;
+        _fancyScreen?.Dispose();
+        _screen.Dispose();
+        _batch.Dispose();
+        base.UnloadContent();
     }
 
     private static string SavePath

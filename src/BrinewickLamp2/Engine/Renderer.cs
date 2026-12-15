@@ -7,18 +7,34 @@ namespace BrinewickLamp2.Engine;
 public static class Renderer
 {
     /// <summary>Draws the current world state into <paramref name="f"/>.</summary>
-    public static void Compose(World w, Canvas f)
+    public static void Compose(World w, Canvas f) => Compose(w, f, null);
+
+    internal static void Compose(World w, Canvas f, FancyArt? fancy)
     {
         f.Clear(P.Ink);
         switch (w.Mode)
         {
-            case Mode.Title: DrawTitle(w, f); break;
-            case Mode.Ended: DrawEnd(w, f); break;
-            default: DrawPlaying(w, f); break;
+            case Mode.Title:
+                if (fancy is null) DrawSky(f, w.Time, lit: true);
+                else fancy.DrawTitle(f, w.Time);
+                DrawTitleText(w, f);
+                break;
+            case Mode.Ended:
+                if (fancy is null) DrawSky(f, w.Time, lit: true);
+                else fancy.DrawTitle(f, w.Time);
+                DrawEndText(w, f);
+                break;
+            default:
+                if (w.Room is not null)
+                {
+                    DrawScene(w, f, fancy);
+                    DrawHud(w, f, fancy);
+                }
+                break;
         }
         DrawQuitDialog(w, f);
         DrawToast(w, f);
-        DrawCursor(w, f);
+        DrawCursor(w, f, fancy);
     }
 
     private static void DrawQuitDialog(World w, Canvas f)
@@ -34,29 +50,29 @@ public static class Renderer
         if (w.Toast is { } t && w.ToastTime > 0) PixelFont.Draw(f, t, 4, 3, P.Lamp, P.Ink);
     }
 
-    private static void DrawPlaying(World w, Canvas f)
-    {
-        if (w.Room is null) return;
-        DrawScene(w, f);
-        DrawHud(w, f);
-    }
-
-    private static void DrawScene(World w, Canvas f)
+    private static void DrawScene(World w, Canvas f, FancyArt? fancy)
     {
         var room = w.Room;
         float t = w.Time;
 
-        Array.Copy(room.Background.Px, f.Px, World.W * World.PlayH);
+        if (fancy is null) Array.Copy(room.Background.Px, f.Px, World.W * World.PlayH);
+        else fancy.DrawBackground(f, room, w.Phase);
+        f.Materials = fancy;
         room.Animate(f, t);
 
         foreach (var a in DrawOrder(w))
-            f.BlitScaled(a.Frame, (int)MathF.Round(a.X), (int)MathF.Round(a.Y), room.ScaleAt(a.Y) * a.SpriteScale, a.FaceLeft);
+        {
+            float scale = room.ScaleAt(a.Y) * a.SpriteScale;
+            if (fancy is null) f.BlitScaled(a.Frame, (int)MathF.Round(a.X), (int)MathF.Round(a.Y), scale, a.FaceLeft);
+            else fancy.DrawActor(f, room, a, scale);
+        }
 
         room.AnimateFront(f, t);
+        f.Materials = null;
         if (room.Fog > 0) DrawFog(f, room.Fog, t);
         if (room.Outdoor) DrawWeather(w, f, t);
         if (room.IsDark) f.Spotlight((int)w.Wren.X, (int)w.Wren.Y - 14, 20, 0.08f, 0, World.PlayH);
-        f.Brightness(w.Brightness, 0, World.PlayH);
+        if (w.Brightness < 1) f.Brightness(w.Brightness, 0, World.PlayH);
     }
 
     /// <summary>Rain, gloom and lightning for the stormy night (phase 2), and a warm wash for the afternoon.</summary>
@@ -76,7 +92,8 @@ public static class Renderer
             float sp = 150 + rnd.Next(80);
             int x = (int)((rnd.Next(400) - t * 60 * (sp / 200)) % 340 + 340) % 340 - 10;
             int y = (int)((rnd.Next(500) + t * sp) % (World.PlayH + 12)) - 6;
-            f.Line(x, y, x - 2, y + 5, P.Rain);
+            if (f.Scale == 1) f.Line(x, y, x - 2, y + 5, P.Rain);
+            else f.FineLine(x, y, x - 2, y + 5, P.Rain, 0.55f);
         }
     }
 
@@ -89,14 +106,14 @@ public static class Renderer
     }
 
     /// <summary>Score line, text boxes and the verb/inventory bar.</summary>
-    private static void DrawHud(World w, Canvas f)
+    private static void DrawHud(World w, Canvas f, FancyArt? fancy)
     {
         if (w.Brightness > 0.5f)
         {
             PixelFont.Draw(f, $"Score: {w.Score} of {World.MaxScore}", 316 - PixelFont.Width($"Score: {w.Score} of {World.MaxScore}"), 3, P.White, P.Ink);
             DrawText(w, f);
         }
-        DrawUi(w, f);
+        DrawUi(w, f, fancy);
     }
 
     private static void DrawFog(Canvas f, float density, float t)
@@ -104,6 +121,11 @@ public static class Renderer
         for (int y = 0; y < World.PlayH; y++)
         {
             float d = density * (0.55f + 0.45f * MathF.Sin(y * 0.09f + t * 0.35f)) * (0.6f + 0.4f * (1 - y / (float)World.PlayH));
+            if (f.Scale > 1)
+            {
+                f.Dither(0, y, World.W, 1, default, P.Fog, (int)(d * 9));
+                continue;
+            }
             int level = (int)(d * 16);
             if (level <= 0) continue;
             int shift = (int)(t * 4) + y / 6;
@@ -151,7 +173,7 @@ public static class Renderer
         }
     }
 
-    private static void DrawUi(World w, Canvas f)
+    private static void DrawUi(World w, Canvas f, FancyArt? fancy)
     {
         f.Rect(0, World.PlayH, World.W, World.H - World.PlayH, P.UiBg);
         f.Rect(0, World.PlayH, World.W, 1, P.UiEdge);
@@ -190,17 +212,22 @@ public static class Renderer
             bool sel = has && w.Inventory[s] == w.SelItem;
             f.Rect(sx, sy, 19, 19, sel ? P.Slate : P.Navy);
             f.Frame(sx, sy, 19, 19, sel ? P.Lamp : P.Indigo);
-            if (has) f.Blit(Items.Get(w.Inventory[s]).Icon, sx + 1, sy + 1);
+            if (has) DrawItem(f, fancy, w.Inventory[s], sx + 1, sy + 1);
         }
     }
 
-    private static void DrawCursor(World w, Canvas f)
+    private static void DrawItem(Canvas f, FancyArt? fancy, string id, int x, int y)
+    {
+        if (fancy?.DrawItem(f, id, x, y) != true) f.Blit(Items.Get(id).Icon, x, y);
+    }
+
+    private static void DrawCursor(World w, Canvas f, FancyArt? fancy)
     {
         int x = w.MouseX, y = w.MouseY;
         if (x < 0 || y < 0 || x >= World.W || y >= World.H) return;
         bool hot = w.Mode == Mode.Playing && !w.Busy && (w.HotspotAt(x, y) is not null || (y >= World.PlayH && World.SlotAt(x, y) is >= 0 and var s && s < w.Inventory.Count) || World.VerbAt(x, y) is not null);
         var fill = hot ? P.Lamp : P.White;
-        if (w.SelItem is { } it && y < World.PlayH + 40) f.Blit(Items.Get(it).Icon, x + 4, y + 4);
+        if (w.SelItem is { } it && y < World.PlayH + 40) DrawItem(f, fancy, it, x + 4, y + 4);
         f.Poly(P.Ink, (x - 1, y - 1), (x + 9, y + 6), (x + 5, y + 7), (x + 7, y + 12), (x + 4, y + 13), (x + 2, y + 8), (x - 1, y + 11));
         f.Poly(fill, (x, y), (x + 7, y + 6), (x + 3, y + 6), (x + 5, y + 10), (x + 4, y + 10), (x + 2, y + 6), (x, y + 8));
     }
@@ -245,12 +272,6 @@ public static class Renderer
         }
     }
 
-    private static void DrawTitle(World w, Canvas f)
-    {
-        DrawSky(f, w.Time, lit: true);
-        DrawTitleText(w, f);
-    }
-
     private static void DrawTitleText(World w, Canvas f)
     {
         PixelFont.DrawCentered(f, "THE LAMP OF", 100, 10, P.Lamp, P.Ink, 2);
@@ -258,14 +279,9 @@ public static class Renderer
         PixelFont.DrawCentered(f, "THE WRECKER'S TIDE", 100, 52, P.Amber, P.Ink, 1);
         PixelFont.DrawCentered(f, "A point-and-click adventure", 100, 66, P.Haze, P.Ink);
         if ((int)(w.Time * 1.6f) % 2 == 0) PixelFont.DrawCentered(f, "Click to begin", 160, 160, P.White, P.Ink);
-        PixelFont.DrawCentered(f, "Left-click: do the obvious. Right-click: look.", 160, 178, P.Haze, P.Ink);
-        PixelFont.DrawCentered(f, "F1 help  F2 hint  F3 journal  F5 save  F9 load  F11 fullscreen", 160, 188, P.Haze, P.Ink);
-    }
-
-    private static void DrawEnd(World w, Canvas f)
-    {
-        DrawSky(f, w.Time, lit: true);
-        DrawEndText(w, f);
+        PixelFont.DrawCentered(f, "Left-click: do the obvious. Right-click: look.", 160, 172, P.Haze, P.Ink);
+        PixelFont.DrawCentered(f, "F1 help   F2 hint   F3 journal   F5 save   F9 load", 160, 181, P.Haze, P.Ink);
+        PixelFont.DrawCentered(f, "F10 graphics mode   F11 fullscreen", 160, 190, P.Haze, P.Ink);
     }
 
     private static void DrawEndText(World w, Canvas f)
